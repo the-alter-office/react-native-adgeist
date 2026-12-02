@@ -36,6 +36,7 @@ static NSString *RCTAdgeistPreviewString(const std::string &value)
 - (instancetype)init
 {
     if (self = [super init]) {
+        _props = std::make_shared<const AdPreviewNativeComponentProps>();
         _swiftView = [[NativeAdPreviewView alloc] initWithFrame:CGRectZero];
         _swiftView.delegate = self;
         [self addSubview:_swiftView];

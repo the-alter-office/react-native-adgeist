@@ -31,6 +31,7 @@ using namespace facebook::react;
 - (instancetype)init
 {
     if (self = [super init]) {
+        _props = std::make_shared<const HTML5AdNativeComponentProps>();
         _swiftView = [[NativeHTML5AdView alloc] initWithFrame:CGRectZero];
         _swiftView.delegate = self;
         [self addSubview:_swiftView];
