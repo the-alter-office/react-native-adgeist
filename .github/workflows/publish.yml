@@ -7,7 +7,8 @@ on:
 
 permissions:
   id-token: write # required for npm trusted publishing (OIDC)
-  contents: read
+  contents: write
+  pull-requests: read
 
 jobs:
   publish:
@@ -142,6 +143,32 @@ jobs:
         env:
           DIST_TAG: ${{ steps.environment.outputs.dist_tag }}
         run: npm publish --tag "$DIST_TAG"
+
+      - name: Resolve release notes
+        if: github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
+        run: |
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0].body // ""' > "$NOTES"
+          grep -q '[^[:space:]]' "$NOTES" || echo "react-native-adgeist $PACKAGE_VERSION" > "$NOTES"
+
+      - name: Create GitHub release
+        if: github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PACKAGE_VERSION" >/dev/null 2>&1; then
+            echo "::notice::Tag $PACKAGE_VERSION already exists. Skipping release."
+            exit 0
+          fi
+          gh release create "$PACKAGE_VERSION" \
+            --target "$GITHUB_SHA" \
+            --title "$PACKAGE_VERSION" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
 
       - name: Send Slack notification
         if: always() && steps.version.outputs.skip_publish != 'true'
