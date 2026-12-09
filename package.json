@@ -180,13 +180,17 @@
       "javaPackageName": "com.adgeist",
       "componentProvider": {
         "HTML5AdNativeComponent": "HTML5AdViewManager",
-        "AdPreviewNativeComponent": "AdPreviewViewManager"
+        "AdPreviewNativeComponent": "AdPreviewViewManager",
+        "InstreamAdNativeComponent": "InstreamAdViewManager",
+        "InstreamAdInfoNativeComponent": "InstreamAdInfoViewManager"
       }
     },
     "ios": {
       "componentProvider": {
         "HTML5AdNativeComponent": "RCTNativeHTML5AdManager",
-        "AdPreviewNativeComponent": "RCTNativeAdPreviewManager"
+        "AdPreviewNativeComponent": "RCTNativeAdPreviewManager",
+        "InstreamAdNativeComponent": "RCTNativeInstreamAdManager",
+        "InstreamAdInfoNativeComponent": "RCTNativeInstreamAdInfoManager"
       }
     }
   },
