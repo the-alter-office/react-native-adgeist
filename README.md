@@ -194,6 +194,8 @@ That's the whole surface, apart from these:
   adIsResponsive={false}               // boolean = false
   adSize={{ width: 320, height: 480 }} // { width?: number, height?: number }
   reserveSpace={true}                  // boolean = true
+  styleOptions={brandStyle}            // AdStyleOptions, see Custom styling
+  fontUrl="https://…/font.woff2"       // https stylesheet or font file
   onAdEvent={(event) => {}}
   ref={adRef}                          // { loadAd(): void, destroy(): void }
 />;
@@ -297,9 +299,9 @@ Put `InstreamAdView` on top of your player so it covers exactly the video area, 
 Here it is with [react-native-video](https://github.com/TheWidlarzGroup/react-native-video). Any player works the same way, as long as you can read its position and pause it.
 
 ```tsx
-import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Video from 'react-native-video';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Video, { type VideoRef } from 'react-native-video';
 import {
   InstreamAdView,
   InstreamAdInfoView,
@@ -307,37 +309,69 @@ import {
 } from '@thealteroffice/react-native-adgeist';
 
 export function Player({ uri }: { uri: string }) {
+  const videoRef = useRef<VideoRef>(null);
   const adRef = useRef<InstreamAdViewRef>(null);
+
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
   const [adPlaying, setAdPlaying] = useState(false);
-  const duration = useRef(0);
 
-  const report = (currentTime: number, isPlaying: boolean) =>
+  useEffect(() => {
     adRef.current?.updatePlayback({
-      currentTime,
-      duration: duration.current,
-      isPlaying,
+      currentTime: position,
+      duration: duration > 0 ? duration : null,
+      isPlaying: isPlaying && !ended,
       isMuted: muted,
     });
+  }, [position, duration, isPlaying, ended, muted]);
+
+  const seekBy = (seconds: number) => {
+    const target = Math.max(0, Math.min(duration, position + seconds));
+    videoRef.current?.seek(target);
+    setPosition(target);
+    setEnded(false);
+  };
 
   return (
     <>
-      <View style={{ aspectRatio: 16 / 9 }}>
+      <View style={styles.player}>
         <Video
+          ref={videoRef}
           source={{ uri }}
           style={StyleSheet.absoluteFill}
           paused={paused}
           muted={muted}
+          progressUpdateInterval={250}
           onLoad={(e) => {
-            duration.current = e.duration;
-            report(e.currentTime, !paused);
+            setDuration(e.duration);
+            setPosition(e.currentTime);
           }}
-          onProgress={(e) => report(e.currentTime, !paused)}
-          onEnd={() => report(duration.current, false)}
+          onProgress={(e) => setPosition(e.currentTime)}
+          onPlaybackStateChanged={(e) => setIsPlaying(e.isPlaying)}
+          onEnd={() => {
+            setEnded(true);
+            setIsPlaying(false);
+            setPosition(duration);
+          }}
         />
 
-        {!adPlaying && <YourControls /* play, pause, seek, mute */ />}
+        {!adPlaying && (
+          <View style={styles.controls}>
+            <Pressable onPress={() => setPaused((value) => !value)}>
+              <Text style={styles.control}>{paused ? 'Play' : 'Pause'}</Text>
+            </Pressable>
+            <Pressable onPress={() => seekBy(-10)}>
+              <Text style={styles.control}>Back 10s</Text>
+            </Pressable>
+            <Pressable onPress={() => setMuted((value) => !value)}>
+              <Text style={styles.control}>{muted ? 'Unmute' : 'Mute'}</Text>
+            </Pressable>
+          </View>
+        )}
 
         <InstreamAdView
           ref={adRef}
@@ -355,6 +389,19 @@ export function Player({ uri }: { uri: string }) {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  player: { aspectRatio: 16 / 9, backgroundColor: '#000000' },
+  controls: {
+    position: 'absolute',
+    left: 8,
+    right: 8,
+    bottom: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  control: { color: '#FFFFFF', fontWeight: '600', padding: 8 },
+});
 ```
 
 Also call `updatePlayback` straight away when the user pauses, resumes, seeks or mutes, not only from `onProgress`, so the SDK never works from a stale state. Pass `duration` in seconds, or leave it out while it isn't known yet.
