@@ -9,7 +9,6 @@ import com.adgeistkit.ads.AdSize
 import com.adgeistkit.ads.AdView
 import com.adgeistkit.ads.AdgeistEvent
 import com.adgeistkit.data.models.StyleOptions
-import com.adgeistkit.request.AdRequest
 import com.adgeistkit.utilities.AdgeistEmbedderApi
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReadableMap
@@ -31,10 +30,6 @@ object HTML5AdViewManagerImpl {
     fun createViewInstance(reactContext: ThemedReactContext): AdView {
         Log.d(TAG, "Creating AdView with ThemedReactContext: ${reactContext.hashCode()}")
         val adView = ReactAdView(reactContext)
-        // react-native-screens destroys/recreates the host fragment whenever a
-        // screen is covered, so fragment onDestroy is not a teardown signal
-        // here; RN drives teardown via onDropViewInstance instead
-        adView.watchFragmentLifecycle = false
         adView.isFrameworkHosted = true
         adView.setAdListener(createAdListener(adView))
         viewContextMap[System.identityHashCode(adView)] = reactContext
@@ -138,9 +133,7 @@ object HTML5AdViewManagerImpl {
     @RequiresPermission("android.permission.INTERNET")
     fun loadAd(view: AdView) {
         try {
-            val adRequest = AdRequest.Builder().build()
-
-            view.loadAd(adRequest)
+            view.loadAd()
         } catch (e: Exception) {
             val payload = buildAdEvent(
                 WrapperEventCode.RWAE1,
