@@ -4,7 +4,7 @@
 
 # @thealteroffice/react-native-adgeist
 
-React Native bindings for the Adgeist Mobile Ads SDK. One component, `HTML5AdView`, serves ads on both platforms. It works with the new and the old architecture, and with Expo through the bundled config plugin.
+React Native bindings for the Adgeist Mobile Ads SDK. `HTML5AdView` serves display ads, and `InstreamAdView` plays video ads inside your own video player, on both platforms. It works with the new and the old architecture, and with Expo through the bundled config plugin.
 
 
 Before ads will serve you need an Adgeist publisher account with your app registered.
@@ -194,6 +194,8 @@ That's the whole surface, apart from these:
   adIsResponsive={false}               // boolean = false
   adSize={{ width: 320, height: 480 }} // { width?: number, height?: number }
   reserveSpace={true}                  // boolean = true
+  styleOptions={brandStyle}            // AdStyleOptions, see Custom styling
+  fontUrl="https://…/font.woff2"       // https stylesheet or font file
   onAdEvent={(event) => {}}
   ref={adRef}                          // { loadAd(): void, destroy(): void }
 />;
@@ -279,6 +281,202 @@ Good to know:
 | `ctaTextColor` | Button text colour | Hex colour | `#FFFFFF` |
 | `ctaBorderColor` | Button border colour | Hex colour | No border |
 | `theme` | Preset colours for the card, text and button. Any colour field you set overrides the theme's value for that field | `LIGHT`, `DARK` | `LIGHT` |
+
+## Instream video ads
+
+Instream ads play inside your video player, at break points you choose: before the video, partway through, and after it ends. You keep your own player. The SDK draws the ad over it, tells you when to pause and resume your video, and reports impressions and clicks for you.
+
+You need an instream adspace on [adgeist.ai](https://adgeist.ai) and an `AdgeistProvider` above the player, see [Initialize](#initialize).
+
+### Add it to your player
+
+Put `InstreamAdView` on top of your player so it covers exactly the video area, and keep your player informed about it in three ways:
+
+1. Tell it where your video is, with `updatePlayback` on the ref, every time the position, play state or mute state changes.
+2. Pause and resume your video when it asks, through `onPauseRequest` and `onPlayRequest`.
+3. Hide your own controls while an ad is on screen, using `onBreakChange`.
+
+Here it is with [react-native-video](https://github.com/TheWidlarzGroup/react-native-video). Any player works the same way, as long as you can read its position and pause it.
+
+```tsx
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Video, { type VideoRef } from 'react-native-video';
+import {
+  InstreamAdView,
+  InstreamAdInfoView,
+  type InstreamAdViewRef,
+} from '@thealteroffice/react-native-adgeist';
+
+export function Player({ uri }: { uri: string }) {
+  const videoRef = useRef<VideoRef>(null);
+  const adRef = useRef<InstreamAdViewRef>(null);
+
+  const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [adPlaying, setAdPlaying] = useState(false);
+
+  useEffect(() => {
+    adRef.current?.updatePlayback({
+      currentTime: position,
+      duration: duration > 0 ? duration : null,
+      isPlaying: isPlaying && !ended,
+      isMuted: muted,
+    });
+  }, [position, duration, isPlaying, ended, muted]);
+
+  const seekBy = (seconds: number) => {
+    const target = Math.max(0, Math.min(duration, position + seconds));
+    videoRef.current?.seek(target);
+    setPosition(target);
+    setEnded(false);
+  };
+
+  return (
+    <>
+      <View style={styles.player}>
+        <Video
+          ref={videoRef}
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          paused={paused}
+          muted={muted}
+          progressUpdateInterval={250}
+          onLoad={(e) => {
+            setDuration(e.duration);
+            setPosition(e.currentTime);
+          }}
+          onProgress={(e) => setPosition(e.currentTime)}
+          onPlaybackStateChanged={(e) => setIsPlaying(e.isPlaying)}
+          onEnd={() => {
+            setEnded(true);
+            setIsPlaying(false);
+            setPosition(duration);
+          }}
+        />
+
+        {!adPlaying && (
+          <View style={styles.controls}>
+            <Pressable onPress={() => setPaused((value) => !value)}>
+              <Text style={styles.control}>{paused ? 'Play' : 'Pause'}</Text>
+            </Pressable>
+            <Pressable onPress={() => seekBy(-10)}>
+              <Text style={styles.control}>Back 10s</Text>
+            </Pressable>
+            <Pressable onPress={() => setMuted((value) => !value)}>
+              <Text style={styles.control}>{muted ? 'Unmute' : 'Mute'}</Text>
+            </Pressable>
+          </View>
+        )}
+
+        <InstreamAdView
+          ref={adRef}
+          style={StyleSheet.absoluteFill}
+          adUnitID="YOUR_INSTREAM_ADUNIT_ID"
+          breaks={[{ seconds: 0 }, { percent: 50 }, { percent: 100 }]}
+          infoViewID="main-player"
+          onPauseRequest={() => setPaused(true)}
+          onPlayRequest={() => setPaused(false)}
+          onBreakChange={setAdPlaying}
+        />
+      </View>
+
+      <InstreamAdInfoView infoViewID="main-player" />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  player: { aspectRatio: 16 / 9, backgroundColor: '#000000' },
+  controls: {
+    position: 'absolute',
+    left: 8,
+    right: 8,
+    bottom: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  control: { color: '#FFFFFF', fontWeight: '600', padding: 8 },
+});
+```
+
+Also call `updatePlayback` straight away when the user pauses, resumes, seeks or mutes, not only from `onProgress`, so the SDK never works from a stale state. Pass `duration` in seconds, or leave it out while it isn't known yet.
+
+Place `InstreamAdView` last inside the player box, so it sits on top. When no ad is playing it lets every touch through to your player and controls. While an ad plays, it takes the touches for the ad.
+
+### Choosing break points
+
+`breaks` is a list of times, each one either in seconds or as a percentage of the video:
+
+| Break | Plays |
+|---|---|
+| `{ seconds: 0 }` or `{ percent: 0 }` | Before the video starts (pre-roll) |
+| `{ seconds: 90 }` | When playback reaches 1:30 |
+| `{ percent: 50 }` | Halfway through |
+| `{ percent: 100 }` | After the video ends (post-roll) |
+
+- Each break plays one ad, once. After a mid-roll the video resumes where it paused. After a post-roll it stays ended.
+- If the viewer seeks past a break, that break is skipped. Seeking back doesn't replay it.
+- Percentage breaks need a known duration. For a live stream, set `live={true}`. Percentage breaks are then ignored, and breaks in seconds still play.
+- If no ad is ready within about 3 seconds, the break is dropped and your video resumes. The viewer never waits on an empty break.
+- A mid-roll that lands within the last second of the video is skipped. Use `{ percent: 100 }` for an ad at the end.
+
+To start a break yourself, for example between two episodes, call `adRef.current?.showBreakNow()`. It does nothing while an ad is already playing.
+
+### The ad info bar
+
+`InstreamAdInfoView` is an optional strip under your player that shows the advertiser's name, logo and a link while an ad plays. Give it the same `infoViewID` as the `InstreamAdView` it belongs to, and place it anywhere in your layout, usually right below the player.
+
+It takes no height when there's nothing to show, and it sizes itself while an ad plays, so don't give it a height. It only appears in portrait, and not while your player fills the screen. In those cases the ad shows a "See advertiser" button on the video instead.
+
+### Keeping the same session
+
+Everything about one video, including which breaks have already played, lives as long as its `InstreamAdView` stays mounted with the same `adUnitID`, `breaks` and `live`.
+
+- **New video:** give `InstreamAdView` a `key` per video, for example `key={video.id}`. A new key starts fresh, so the next video gets its own pre-roll.
+- **Fullscreen:** resize the player box in place rather than rendering a second player in a `Modal`. A remount counts as a new video and replays the pre-roll.
+- **Leaving the screen:** unmount as usual. Any ad that is playing stops and nothing more is reported.
+
+When your app goes to the background, the ad pauses and picks up again when the app returns.
+
+### What the viewer sees
+
+During a break the ad covers your video area with its own controls: a countdown (`Ad · 0:12`), a mute button, and a way to visit the advertiser. Tapping the video pauses and resumes the ad. Ads can't be skipped, and run between 5 and 60 seconds.
+
+The ad starts muted if your player is muted when the break begins, and with sound otherwise.
+
+### Instream reference
+
+```tsx
+<InstreamAdView
+  adUnitID="YOUR_INSTREAM_ADUNIT_ID"   // string, required
+  breaks={[{ seconds: 0 }]}            // InstreamBreak[], required
+  live={false}                         // boolean = false
+  infoViewID="main-player"             // links an InstreamAdInfoView
+  onPauseRequest={() => {}}            // pause your video
+  onPlayRequest={() => {}}             // resume your video
+  onBreakChange={(active) => {}}       // true while an ad is on screen
+  ref={adRef}                          // InstreamAdViewRef
+/>;
+
+<InstreamAdInfoView infoViewID="main-player" />;
+
+type InstreamBreak = { seconds: number } | { percent: number };
+
+interface InstreamAdViewRef {
+  updatePlayback(state: {
+    currentTime: number;       // seconds
+    duration?: number | null;  // seconds, omit while unknown
+    isPlaying: boolean;
+    isMuted?: boolean;
+  }): void;
+  showBreakNow(): void;
+}
+```
 
 ## Preview
 
