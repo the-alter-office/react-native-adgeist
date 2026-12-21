@@ -32,6 +32,16 @@ On iOS, install the pods:
 cd ios && pod install --repo-update
 ```
 
+On a `-beta` version of this package, the Android native SDK is a snapshot build. Add the Sonatype snapshots repository to `android/build.gradle`:
+
+```groovy
+allprojects {
+  repositories {
+    maven { url "https://central.sonatype.com/repository/maven-snapshots/" }
+  }
+}
+```
+
 ## Configure
 
 Your publisher ID goes in each platform's native config. You'll find it in the Adgeist web interface.
@@ -100,6 +110,28 @@ export default function App() {
 }
 ```
 
+`AdgeistProvider` takes these optional props:
+
+```tsx
+<AdgeistProvider
+  onInitializationSuccess={() => {}}           // SDK is ready
+  onInitializationError={(error) => {}}        // Error; your app still renders
+  customAdgeistAppID="YOUR_ADGEIST_APP_ID"     // Android only, overrides the AndroidManifest.xml value
+  customPackageOrBundleID="com.example.app"    // Android only, overrides the app's package name
+  customBidRequestBackendDomain="https://…"    // Android only, overrides the ad server
+>
+  {/* Your app content */}
+</AdgeistProvider>;
+```
+
+`useAdgeistContext()` reads the initialization state from anywhere below the provider:
+
+```tsx
+import { useAdgeistContext } from '@thealteroffice/react-native-adgeist';
+
+const { isInitialized, initializationError } = useAdgeistContext();
+```
+
 ## Identify the user
 
 Optional. Attach user details for targeted ads.
@@ -109,6 +141,7 @@ import { setUserDetails } from '@thealteroffice/react-native-adgeist';
 
 setUserDetails({
   userId: 'user-123',
+  userName: 'Jane Doe',
   email: 'jane@example.com',
   phone: '+919876543210',
 });
