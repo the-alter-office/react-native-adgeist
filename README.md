@@ -32,6 +32,16 @@ On iOS, install the pods:
 cd ios && pod install --repo-update
 ```
 
+On a `-beta` version of this package, the Android native SDK is a snapshot build. Add the Sonatype snapshots repository to `android/build.gradle`:
+
+```groovy
+allprojects {
+  repositories {
+    maven { url "https://central.sonatype.com/repository/maven-snapshots/" }
+  }
+}
+```
+
 ## Configure
 
 Your publisher ID goes in each platform's native config. You'll find it in the Adgeist web interface.
@@ -80,13 +90,11 @@ Then regenerate the native projects:
 npx expo prebuild
 ```
 
-`adgeistAppId` is required — prebuild fails without it. The native modules are autolinked, so nothing else is needed, but this does require a development build.
-
-No publisher ID yet? You can still build against the SDK. [Preview](#preview) renders real ad layouts locally without an ID, an adspace or a network call, so the integration work doesn't have to wait on the dashboard.
+`adgeistAppId` is required — prebuild fails without it. This requires a development build.
 
 ## Initialize
 
-Wrap your app in `AdgeistProvider`. It initializes the SDK on mount and renders your app once that settles, so an ad mounted anywhere below it finds the SDK ready.
+Wrap your app in `AdgeistProvider`. It initializes the SDK on mount and renders your app once that settles.
 
 ```tsx
 import { AdgeistProvider } from '@thealteroffice/react-native-adgeist';
@@ -100,6 +108,28 @@ export default function App() {
 }
 ```
 
+`AdgeistProvider` takes these optional props:
+
+```tsx
+<AdgeistProvider
+  onInitializationSuccess={() => {}}           // SDK is ready
+  onInitializationError={(error) => {}}        // Error; your app still renders
+  customAdgeistAppID="YOUR_ADGEIST_APP_ID"     // Android only, overrides the AndroidManifest.xml value
+  customPackageOrBundleID="com.example.app"    // Android only, overrides the app's package name
+  customBidRequestBackendDomain="https://…"    // Android only, overrides the ad server
+>
+  {/* Your app content */}
+</AdgeistProvider>;
+```
+
+`useAdgeistContext()` reads the initialization state from anywhere below the provider:
+
+```tsx
+import { useAdgeistContext } from '@thealteroffice/react-native-adgeist';
+
+const { isInitialized, initializationError } = useAdgeistContext();
+```
+
 ## Identify the user
 
 Optional. Attach user details for targeted ads.
@@ -109,6 +139,7 @@ import { setUserDetails } from '@thealteroffice/react-native-adgeist';
 
 setUserDetails({
   userId: 'user-123',
+  userName: 'Jane Doe',
   email: 'jane@example.com',
   phone: '+919876543210',
 });
@@ -122,7 +153,7 @@ On iOS, ask for [tracking permission](#ask-for-tracking-permission) before this 
 
 ## Ask for tracking permission
 
-iOS only, and optional. `requestTrackingAuthorization()` shows Apple's App Tracking Transparency prompt and resolves to whether the user allowed tracking. Without that permission there is no advertising identifier to target with, so ads still serve, just untargeted.
+iOS only, and optional. `requestTrackingAuthorization()` shows Apple's App Tracking Transparency prompt and resolves to whether the user allowed tracking. Ads serve without it, untargeted.
 
 ```tsx
 import { requestTrackingAuthorization } from '@thealteroffice/react-native-adgeist';
@@ -130,7 +161,7 @@ import { requestTrackingAuthorization } from '@thealteroffice/react-native-adgei
 const granted = await requestTrackingAuthorization();
 ```
 
-The prompt only appears if `NSUserTrackingUsageDescription` is in your `Info.plist`. Without the key nothing is shown and the call resolves `false`. Write the sentence yourself — it's what the user reads, and Apple reviews it.
+The prompt only appears if `NSUserTrackingUsageDescription` is in your `Info.plist`. Without the key the call resolves `false`.
 
 ```xml
 <key>NSUserTrackingUsageDescription</key>
@@ -151,11 +182,11 @@ Expo apps put the same string in `app.json` — the config plugin writes the app
 }
 ```
 
-iOS shows the prompt once in the lifetime of the install, so call it at a point where the ask makes sense to the user; after that the call just resolves with the answer they already gave. On Android it does nothing and resolves `false`, so you can call it unconditionally.
+iOS shows the prompt once per install; later calls resolve with the earlier answer. On Android it resolves `false`, so you can call it unconditionally.
 
 ## Show an ad
 
-`HTML5AdView` loads itself when it mounts. An adspace is either fixed-size or responsive, depending on what you chose while creating it on [adgeist.ai](https://adgeist.ai) — use the snippet that matches yours. Each one is complete; copy it into your screen and the ad placement is done.
+`HTML5AdView` loads itself when it mounts. An adspace is either fixed-size or responsive, depending on what you chose while creating it on [adgeist.ai](https://adgeist.ai) — use the snippet that matches yours.
 
 A fixed-size adspace, where you entered a width and a height when you created it:
 
@@ -184,9 +215,9 @@ import { HTML5AdView } from '@thealteroffice/react-native-adgeist';
 />;
 ```
 
-Replace `YOUR_ADUNIT_ID` with your Adgeist ad unit ID, as identified in the Adgeist web interface. Each ad placement in your app needs its own. Replace `YOUR_AD_WIDTH` and `YOUR_AD_HEIGHT` with the exact dimensions you entered on adgeist.ai, so your layout and the adspace can never disagree — see [Sizing](#sizing). Everything the ad reports arrives through `onAdEvent`.
+Replace `YOUR_ADUNIT_ID` with your Adgeist ad unit ID, as identified in the Adgeist web interface. Each ad placement in your app needs its own. Replace `YOUR_AD_WIDTH` and `YOUR_AD_HEIGHT` with the exact dimensions you entered on adgeist.ai — see [Sizing](#sizing).
 
-That's the whole surface, apart from these:
+All props:
 
 ```tsx
 <HTML5AdView
@@ -284,7 +315,7 @@ Good to know:
 
 ## Instream video ads
 
-Instream ads play inside your video player, at break points you choose: before the video, partway through, and after it ends. You keep your own player. The SDK draws the ad over it, tells you when to pause and resume your video, and reports impressions and clicks for you.
+Instream ads play inside your own video player at break points you choose. The SDK draws the ad over it and tells you when to pause and resume your video.
 
 You need an instream adspace on [adgeist.ai](https://adgeist.ai) and an `AdgeistProvider` above the player, see [Initialize](#initialize).
 
@@ -422,7 +453,6 @@ Place `InstreamAdView` last inside the player box, so it sits on top. When no ad
 - Each break plays one ad, once. After a mid-roll the video resumes where it paused. After a post-roll it stays ended.
 - If the viewer seeks past a break, that break is skipped. Seeking back doesn't replay it.
 - Percentage breaks need a known duration. For a live stream, set `live={true}`. Percentage breaks are then ignored, and breaks in seconds still play.
-- If no ad is ready within about 3 seconds, the break is dropped and your video resumes. The viewer never waits on an empty break.
 - A mid-roll that lands within the last second of the video is skipped. Use `{ percent: 100 }` for an ad at the end.
 
 To start a break yourself, for example between two episodes, call `adRef.current?.showBreakNow()`. It does nothing while an ad is already playing.
@@ -439,15 +469,7 @@ Everything about one video, including which breaks have already played, lives as
 
 - **New video:** give `InstreamAdView` a `key` per video, for example `key={video.id}`. A new key starts fresh, so the next video gets its own pre-roll.
 - **Fullscreen:** resize the player box in place rather than rendering a second player in a `Modal`. A remount counts as a new video and replays the pre-roll.
-- **Leaving the screen:** unmount as usual. Any ad that is playing stops and nothing more is reported.
-
-When your app goes to the background, the ad pauses and picks up again when the app returns.
-
-### What the viewer sees
-
-During a break the ad covers your video area with its own controls: a countdown (`Ad · 0:12`), a mute button, and a way to visit the advertiser. Tapping the video pauses and resumes the ad. Ads can't be skipped, and run between 5 and 60 seconds.
-
-The ad starts muted if your player is muted when the break begins, and with sound otherwise.
+- **Leaving the screen:** unmount as usual.
 
 ### Instream reference
 
@@ -480,11 +502,7 @@ interface InstreamAdViewRef {
 
 ## Preview
 
-Sometimes you want the layout settled before the adspace exists, or you want to check a format still renders after upgrading the SDK. `HTML5AdViewPreview` renders a sample creative through the same renderer the real ads use.
-
-No ad request goes out, no ad unit ID is involved, and your Adgeist app ID doesn't need to be set. Nothing is reported either — no impressions, no clicks, no telemetry — so your live numbers stay clean.
-
-It runs on both platforms, but `onAdEvent` is iOS only: the Android preview renders and a tap still opens the CTA, it just reports nothing back. Don't gate anything on a preview event there.
+`HTML5AdViewPreview` renders a sample creative. It needs no ad unit ID or app ID, and reports nothing to the server. `onAdEvent` fires on iOS only.
 
 ```tsx
 import { HTML5AdViewPreview } from '@thealteroffice/react-native-adgeist';
@@ -498,7 +516,7 @@ import { HTML5AdViewPreview } from '@thealteroffice/react-native-adgeist';
 />;
 ```
 
-`adSize` and `onAdEvent` behave exactly as they do on [`HTML5AdView`](#show-an-ad): the box is taken the moment the component mounts, an axis you leave out of `adSize` fills `100%` of the parent, and every event arrives in the one callback. The ref exposes `loadAd()` to render it again; there is no `destroy()`.
+`adSize` and `onAdEvent` behave as on [`HTML5AdView`](#show-an-ad). The ref exposes `loadAd()` to render it again; there is no `destroy()`.
 
 `isResponsive` is not `adIsResponsive`. It decides how the sample creative fills the slot — `true` crops, `false` letterboxes — and says nothing about where the slot's size comes from.
 
@@ -516,22 +534,13 @@ Leave `creativeUrl` out and you get a bundled sample matched to your slot's aspe
 />;
 ```
 
-Media type comes from the file extension, so an `.mp4` plays as video without you saying so. `ctaUrl` and `deepLinkUrl` behave exactly as they do on a live ad: the deep link is tried first and the CTA is the fallback. Empty `title` and `description` fall back to placeholder copy written at the real character limits, which is the quickest way to see where your own text will overflow — banners render neither, so don't expect them there. `reserveSpace` exists only so the prop lists match `HTML5AdView`; it does nothing here.
-
-When the adspace is ready, delete the preview-only props, swap the component and pass the ID. Everything about sizing and events stays put.
-
-```tsx
-<HTML5AdViewPreview type="display" media="video" adSize={{ width: 300, height: 250 }} />
-<HTML5AdView        adUnitID="YOUR_ADUNIT_ID"    adSize={{ width: 300, height: 250 }} />
-```
+Media type comes from the file extension. `ctaUrl` and `deepLinkUrl` behave as on a live ad: deep link first, CTA as fallback. Empty `title` and `description` fall back to placeholder copy at the real character limits; banners render neither. `reserveSpace` does nothing here.
 
 ## Sizing
 
-`adSize` is the space your layout hands the ad. The component takes that box the moment it mounts, before any ad has been fetched, so your screen is laid out correctly while the request is in flight and nothing jumps when the creative arrives.
+`adSize` reserves the ad's box before the ad loads. Pass the exact dimensions you entered on adgeist.ai. If they differ, the ad resizes to the adspace's size, your layout shifts, and `AW7` fires with the correct size in `data.reason`.
 
-It is not what decides the creative's size. That comes from the adspace you configured on adgeist.ai. Pass the exact dimensions you entered there and the two agree. If they differ, the ad resizes to the adspace's size, your layout shifts, and `AW7` fires with the real size in `data.reason`. Read `AW7` as "your `adSize` is wrong, here is the right one", and treat it as a bug to fix rather than a runtime condition to handle.
-
-A responsive adspace normally needs no `adSize` at all — that's the point of it. It takes each axis independently: an axis named in `adSize` uses the value you pass, and an axis you leave out is styled `100%` and comes from the parent. You only reach for `adSize` when your layout fixes one axis and leaves the other open.
+A responsive adspace normally needs no `adSize`. An axis named in `adSize` uses your value; an axis you leave out fills `100%` of the parent.
 
 ```tsx
 import { View } from 'react-native';
@@ -551,9 +560,7 @@ import { HTML5AdView } from '@thealteroffice/react-native-adgeist';
 
 An axis you leave out needs an ancestor with a real size on that axis. The case that catches people out is a `ScrollView`: it gives its children no definite height, so a responsive ad inside one should declare `adSize={{ height: ... }}`. Without it the height resolves against a parent that has none, measures `0`, and `AW4` fires naming the axis.
 
-Not every request returns an ad. By default the component holds its box after a [failed load](#event-reference), so the rest of your screen stays exactly where it was. Pass `reserveSpace={false}` if you'd rather the ad give up its place when there's nothing to show.
-
-Only a box with a size of its own can be held. A fixed ad always has one. A responsive ad holds the axes that resolve, and an axis nothing determines measures `0`, so there's nothing to hold open. This applies to failed loads only — `destroy()` on the ref always tears the ad down, whatever `reserveSpace` is set to.
+By default the component keeps its box after a [failed load](#event-reference). Pass `reserveSpace={false}` to collapse it instead. A responsive ad keeps only the axes that resolve. `destroy()` on the ref always removes the ad.
 
 ## Events
 
@@ -586,31 +593,17 @@ const handleAdEvent = (event: NativeSyntheticEvent<AdViewEvent>) => {
 <HTML5AdView adUnitID="YOUR_ADUNIT_ID" onAdEvent={handleAdEvent} />;
 ```
 
-Read the payload from `event.nativeEvent`. Each event carries a `code` (`AE1` and friends), a `type` (`AdViewEventType`), a human-readable `message`, and `data`, which holds `reason` on the events marked in the reference and an empty string otherwise. Branch on `code` or `type`. The message text and `data.reason` are for your logs, not your logic.
+Read the payload from `event.nativeEvent`: `code` (e.g. `AE1`), `type` (`AdViewEventType`), `message`, and `data.reason` (empty unless noted in the reference). Branch on `code` or `type`, not on the text.
 
 ## When ads don't show up
 
-Attach `onAdEvent`, print the code, and check it against this list. It's almost always one of them.
-
-**`AE1`** — no campaign is running for that ad unit. Your integration is fine; hide the placement when you see it.
-
-**`AW1`** — the ad isn't inside an `AdgeistProvider`. Wrap your app in one, see [Initialize](#initialize).
-
-**`AW2`** — `adUnitID` is empty.
-
-**`AW6`** — configuration. Publisher ID missing or wrong, app not registered, or an ad unit ID that doesn't exist.
-
-**`AE2`** — the request didn't complete. Device offline, timed out, or a server error.
-
-**`AE3` or `AE4`** — the creative didn't render, or the response couldn't be parsed. Send us the code and `data.reason`.
-
-**`AW4`** — a responsive ad has an axis nothing sizes. `data.reason` names it. See [Sizing](#sizing).
+Check the event code against the [Event reference](#event-reference). Also:
 
 **`AL1`, but still a blank space** — the ad loaded into a slot with no height. See [Sizing](#sizing).
 
 **No events at all** — the component never mounted, or `AdgeistProvider` is still initializing and hasn't rendered your app yet.
 
-When you can't tell whether it's your layout or the delivery, render the same placement with a [preview](#preview). If the preview looks right, the layout is sound and the problem is on the request side.
+If a [preview](#preview) of the same placement renders, the layout is fine.
 
 ## Event reference
 
