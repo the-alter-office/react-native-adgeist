@@ -24,7 +24,7 @@ The **AdgeistKit release check** runs on every pull request into `main` and `qa`
 
 ### Publishing
 
-Merging publishes nothing. To publish to npm, run the **Publish** workflow by hand (Actions → Publish → Run workflow) and pick `dev`, `qa` or `main`; any other branch is refused.
+Pushing to `dev` publishes the package to npm. `qa` and `main` publish only by hand: run the **Publish** workflow (Actions → Publish → Run workflow) and pick the branch. It also runs from `dev`; any other branch is refused.
 
 | Branch | npm version                                   | npm tag  |
 | ------ | --------------------------------------------- | -------- |
