@@ -2,7 +2,7 @@ name: Publish
 
 on:
   push:
-    branches: ["dev", "main"]
+    branches: ["dev", "qa", "main"]
   workflow_dispatch:
 
 permissions:
@@ -55,14 +55,14 @@ jobs:
         run: yarn configure-build "$PUBLISH_ENV" --publish
 
       - name: Add Android snapshot repository to README
-        if: steps.environment.outputs.publish_env == 'beta'
+        if: steps.environment.outputs.publish_env != 'prod'
         env:
           SNIPPET_PATH: ${{ runner.temp }}/android-snapshot-repository.md
           README_PATH: ${{ runner.temp }}/README.md
           WARNINGS_PATH: ${{ runner.temp }}/publish-warnings.txt
         run: |
           cat > "$SNIPPET_PATH" <<'EOF'
-          > **Beta release:** this version uses a snapshot build of the native Android SDK. Add the Sonatype snapshot repository to your app's `android/build.gradle`, or the Android build cannot find `ai.adgeist:adgeistkit`:
+          > **Pre-release:** this version uses a snapshot build of the native Android SDK. Add the Sonatype snapshot repository to your app's `android/build.gradle`, or the Android build cannot find `ai.adgeist:adgeistkit`:
           >
           > ```gradle
           > allprojects {
@@ -85,24 +85,25 @@ jobs:
             mv "$README_PATH" README.md
             echo "Added the Android snapshot repository instructions to README.md"
           else
-            WARNING="'## Install' heading not found in README.md, so the Android snapshot repository note was not added. The published README tells beta users nothing about \`ai.adgeist:adgeistkit\` snapshots."
+            WARNING="'## Install' heading not found in README.md, so the Android snapshot repository note was not added. The published README tells pre-release users nothing about \`ai.adgeist:adgeistkit\` snapshots."
             echo "::warning::$WARNING"
             printf '• %s\n' "$WARNING" >> "$WARNINGS_PATH"
           fi
 
-      - name: Use stable AdgeistKit releases
-        if: >-
-          steps.environment.outputs.publish_env == 'prod' ||
-          steps.environment.outputs.publish_env == 'qa'
+      - name: Use stable or qa AdgeistKit releases
+        if: steps.environment.outputs.publish_env != 'beta'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUFFIX: ${{ steps.environment.outputs.publish_env == 'qa' && '-qa' || '' }}
         run: |
           for PLATFORM in ios android; do
             VERSION="$(
               node -p "require('./package.json').adgeistKit.${PLATFORM}.version"
             )"
-            STABLE="${VERSION%%-*}"
+            TARGET="${VERSION%%-*}$SUFFIX"
 
-            echo "Switching AdgeistKit $PLATFORM $VERSION -> $STABLE"
-            yarn update-adgeistkit "$PLATFORM" "$STABLE"
+            echo "Switching AdgeistKit $PLATFORM $VERSION -> $TARGET"
+            yarn update-adgeistkit "$PLATFORM" "$TARGET"
           done
 
       - name: Build package
@@ -168,6 +169,7 @@ jobs:
           gh release create "$PACKAGE_VERSION" \
             --target "$GITHUB_SHA" \
             --title "$PACKAGE_VERSION" \
+            --latest \
             --notes-file "$RUNNER_TEMP/release-notes.md"
 
       - name: Send Slack notification
