@@ -24,7 +24,7 @@ The **AdgeistKit release check** runs on every pull request into `main` and `qa`
 
 ### Publishing
 
-Pushing to `dev`, `qa` or `main` publishes the package to npm.
+Merging publishes nothing. To publish to npm, run the **Publish** workflow by hand (Actions → Publish → Run workflow) and pick `dev`, `qa` or `main`; any other branch is refused.
 
 | Branch | npm version                                   | npm tag  |
 | ------ | --------------------------------------------- | -------- |
@@ -32,9 +32,9 @@ Pushing to `dev`, `qa` or `main` publishes the package to npm.
 | `qa`   | `PACKAGE_VERSION-qa.N`, e.g. `0.0.9-qa.1`     | `qa`     |
 | `main` | `PACKAGE_VERSION`, e.g. `0.0.9`               | `latest` |
 
-`PACKAGE_VERSION` in `src/constants.ts` must be a plain `x.y.z` version. Never add `-beta` to it yourself: the publish workflow adds `-beta.N` on `dev` and `-qa.N` on `qa`, picking the next `N` not yet on npm. Bump `PACKAGE_VERSION` for every new release, because `main` skips publishing a version that is already on npm. Never edit the `package.json` version by hand; `yarn sync-version` derives it.
+`PACKAGE_VERSION` in `src/constants.ts` must be a plain `x.y.z` version. Never add `-beta` to it yourself: the publish workflow adds `-beta.N` on `dev` and `-qa.N` on `qa`, picking the next `N` not yet on npm. Bump `PACKAGE_VERSION` for every new release, because publishing from `main` fails when that version is already on npm. Never edit the `package.json` version by hand; `yarn sync-version` derives it.
 
-Publishing runs only from GitHub Actions (`.github/workflows/publish.yml`), using npm trusted publishing (OIDC). Keep the filename in sync with the npm trusted-publisher settings. A manual run fails instead of skipping when the version is already on npm. Results are posted to Slack via `SLACK_NOTIFICATION_WEBHOOK_URL`.
+Publishing runs only from GitHub Actions (`.github/workflows/publish.yml`), using npm trusted publishing (OIDC). Keep the filename in sync with the npm trusted-publisher settings. Results are posted to Slack via `SLACK_NOTIFICATION_WEBHOOK_URL`.
 
 ## Native SDK channels
 
