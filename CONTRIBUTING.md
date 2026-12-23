@@ -34,7 +34,7 @@ Pushing to `dev`, `qa` or `main` publishes the package to npm.
 
 `PACKAGE_VERSION` in `src/constants.ts` must be a plain `x.y.z` version. Never add `-beta` to it yourself: the publish workflow adds `-beta.N` on `dev`, picking the next `N` not yet on npm. Bump `PACKAGE_VERSION` for every new release, because `qa` and `main` skip publishing a version that is already on npm. Never edit the `package.json` version by hand; `yarn sync-version` derives it.
 
-Publishing runs only from GitHub Actions (`.github/workflows/publish.yml`), using npm trusted publishing (OIDC). Keep the filename in sync with the npm trusted-publisher settings. A manual run fails instead of skipping when the version is already on npm. Results are posted to Slack via `SLACK_NOTIFICATION_WEBHOOK_URL`.
+Publishing runs only from GitHub Actions (`.github/workflows/publish.yml`), using npm trusted publishing (OIDC). Keep the filename in sync with the npm trusted-publisher settings. Results are posted to Slack via `SLACK_NOTIFICATION_WEBHOOK_URL`.
 
 ## Native SDK channels
 

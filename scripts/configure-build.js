@@ -16,7 +16,7 @@ const ENVIRONMENTS = {
   },
   prod: {
     suffix: '',
-    domain: 'https://qa.v2.bg-services.adgeist.ai',
+    domain: 'https://prod.bg-services.api.adgeist.ai',
   },
 };
 
