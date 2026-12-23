@@ -20,19 +20,19 @@ The flow is:
 3. Once tested, open a pull request from `dev` into `qa` for release staging.
 4. After QA sign-off, `qa` is merged into `main`.
 
-The **AdgeistKit release check** runs on every pull request into `main` and `qa`, and fails if the stable native SDK releases have not been published yet.
+The **AdgeistKit release check** runs on every pull request into `main` and `qa`, and fails if the native SDK releases for that branch (stable for `main`, qa for `qa`) have not been published yet.
 
 ### Publishing
 
-Pushing to `dev`, `qa` or `main` publishes the package to npm.
+Pushing to `dev` publishes the package to npm. `qa` and `main` publish only by hand: run the **Publish** workflow (Actions → Publish → Run workflow) and pick the branch. It also runs from `dev`; any other branch is refused.
 
 | Branch | npm version                                   | npm tag  |
 | ------ | --------------------------------------------- | -------- |
 | `dev`  | `PACKAGE_VERSION-beta.N`, e.g. `0.0.9-beta.3` | `beta`   |
-| `qa`   | `PACKAGE_VERSION-qa`, e.g. `0.0.9-qa`         | `qa`     |
+| `qa`   | `PACKAGE_VERSION-qa.N`, e.g. `0.0.9-qa.1`     | `qa`     |
 | `main` | `PACKAGE_VERSION`, e.g. `0.0.9`               | `latest` |
 
-`PACKAGE_VERSION` in `src/constants.ts` must be a plain `x.y.z` version. Never add `-beta` to it yourself: the publish workflow adds `-beta.N` on `dev`, picking the next `N` not yet on npm. Bump `PACKAGE_VERSION` for every new release, because `qa` and `main` skip publishing a version that is already on npm. Never edit the `package.json` version by hand; `yarn sync-version` derives it.
+`PACKAGE_VERSION` in `src/constants.ts` must be a plain `x.y.z` version. Never add `-beta` to it yourself: the publish workflow adds `-beta.N` on `dev` and `-qa.N` on `qa`, picking the next `N` not yet on npm. Bump `PACKAGE_VERSION` for every new release, because publishing from `main` fails when that version is already on npm. Never edit the `package.json` version by hand; `yarn sync-version` derives it.
 
 Publishing runs only from GitHub Actions (`.github/workflows/publish.yml`), using npm trusted publishing (OIDC). Keep the filename in sync with the npm trusted-publisher settings. A manual run fails instead of skipping when the version is already on npm. Results are posted to Slack via `SLACK_NOTIFICATION_WEBHOOK_URL`.
 
@@ -58,7 +58,7 @@ Each channel maps those pins to a published native SDK:
 | Channel | iOS (GitHub release of `adgeist-publisher-ios-sdk`) | Android                                                             |
 | ------- | --------------------------------------------------- | ------------------------------------------------------------------- |
 | beta    | The pinned pre-release, e.g. `0.0.0-beta.N`         | `ai.adgeist:adgeistkit:0.0.0-beta-SNAPSHOT` from Sonatype snapshots |
-| qa      | Same as stable                                      | Same as stable                                                      |
+| qa      | Newest pre-release `0.0.0-qa.N`                     | `ai.adgeist:adgeistkit:0.0.0-qa-SNAPSHOT` from Sonatype snapshots   |
 | stable  | Release `0.0.0`                                     | `ai.adgeist:adgeistkit:0.0.0` from Maven Central                    |
 
 To bump the native SDK versions on `dev`:
@@ -96,7 +96,7 @@ JS changes hot-reload. Native changes need a rebuild. Native sources are under `
 | Branch | Environment | npm version  | dist-tag | AdgeistKit (iOS) |
 | ------ | ----------- | ------------ | -------- | ---------------- |
 | `main` | beta        | `X.Y.Z-beta` | `beta`   | as pinned        |
-| `qa`   | qa          | `X.Y.Z-qa`   | `qa`     | stable           |
+| `qa`   | qa          | `X.Y.Z-qa.N` | `qa`     | qa               |
 | `prod` | prod        | `X.Y.Z`      | `latest` | stable           |
 
 - `src/env.ts` is generated. Change it with `yarn set-env <beta|qa|prod>` or `yarn set-env --domain <url>`.
