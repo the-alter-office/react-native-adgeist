@@ -28,8 +28,8 @@ type Props = CompositeScreenProps<
 >;
 
 export default function HomeScreen({ navigation }: Props) {
-  const [appId, setAppId] = useState('69a6777707df2b1527e357f9');
-  const [bundleId, setBundleId] = useState('adgeist.example');
+  const [appId, setAppId] = useState('6b17b42d024e7b39803ff147');
+  const [bundleId, setBundleId] = useState('com.examplecomposeapp');
   const [backendDomain, setbackendDomain] = useState(
     'https://beta.v2.bg-services.adgeist.ai'
   );
@@ -37,8 +37,8 @@ export default function HomeScreen({ navigation }: Props) {
   const [showProvider, setShowProvider] = useState(true);
 
   const [config, setConfig] = useState({
-    appId: '69a6777707df2b1527e357f9',
-    bundleId: 'adgeist.example',
+    appId: '6b17b42d024e7b39803ff147',
+    bundleId: 'com.examplecomposeapp',
     backendDomain: 'https://beta.v2.bg-services.adgeist.ai',
   });
 
@@ -140,6 +140,13 @@ export default function HomeScreen({ navigation }: Props) {
             onPress={() => navigation.push('Preview')}
           >
             <Text style={styles.buttonText}>Preview</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.button, styles.profileButton]}
+            onPress={() => navigation.push('Instream')}
+          >
+            <Text style={styles.buttonText}>Instream Video Ads</Text>
           </Pressable>
         </View>
 

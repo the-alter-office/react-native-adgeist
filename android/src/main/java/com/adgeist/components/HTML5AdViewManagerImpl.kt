@@ -9,13 +9,13 @@ import com.adgeistkit.ads.AdSize
 import com.adgeistkit.ads.AdView
 import com.adgeistkit.ads.AdgeistEvent
 import com.adgeistkit.data.models.StyleOptions
-import com.adgeistkit.request.AdRequest
 import com.adgeistkit.utilities.AdgeistEmbedderApi
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.uimanager.ThemedReactContext
-import com.facebook.react.uimanager.events.RCTEventEmitter
+import com.facebook.react.uimanager.UIManagerHelper
+import com.facebook.react.uimanager.events.Event
 import org.json.JSONObject
 
 object HTML5AdViewManagerImpl {
@@ -31,10 +31,6 @@ object HTML5AdViewManagerImpl {
     fun createViewInstance(reactContext: ThemedReactContext): AdView {
         Log.d(TAG, "Creating AdView with ThemedReactContext: ${reactContext.hashCode()}")
         val adView = ReactAdView(reactContext)
-        // react-native-screens destroys/recreates the host fragment whenever a
-        // screen is covered, so fragment onDestroy is not a teardown signal
-        // here; RN drives teardown via onDropViewInstance instead
-        adView.watchFragmentLifecycle = false
         adView.isFrameworkHosted = true
         adView.setAdListener(createAdListener(adView))
         viewContextMap[System.identityHashCode(adView)] = reactContext
@@ -138,9 +134,7 @@ object HTML5AdViewManagerImpl {
     @RequiresPermission("android.permission.INTERNET")
     fun loadAd(view: AdView) {
         try {
-            val adRequest = AdRequest.Builder().build()
-
-            view.loadAd(adRequest)
+            view.loadAd()
         } catch (e: Exception) {
             val payload = buildAdEvent(
                 WrapperEventCode.RWAE1,
@@ -168,9 +162,13 @@ object HTML5AdViewManagerImpl {
         val reactContext = viewContextMap[System.identityHashCode(view)]
         if (reactContext != null) {
             try {
-                reactContext
-                    .getJSModule(RCTEventEmitter::class.java)
-                    .receiveEvent(view.id, eventName, params)
+                val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, view.id)
+                if (dispatcher == null) {
+                    Log.w(TAG, "Unable to send event $eventName: EventDispatcher not found")
+                    return
+                }
+                val surfaceId = UIManagerHelper.getSurfaceId(reactContext)
+                dispatcher.dispatchEvent(AdViewEvent(surfaceId, view.id, eventName, params))
             } catch (e: Exception) {
                 Log.e(TAG, "Error sending event $eventName", e)
             }
@@ -183,4 +181,17 @@ object HTML5AdViewManagerImpl {
         if (hasKey(key) && !isNull(key)) getDouble(key).toInt() else 0
 
     private fun JSONObject.string(key: String): String? = opt(key) as? String
+
+    private class AdViewEvent(
+        surfaceId: Int,
+        viewTag: Int,
+        private val name: String,
+        private val payload: WritableMap
+    ) : Event<AdViewEvent>(surfaceId, viewTag) {
+        override fun getEventName(): String = name
+
+        override fun canCoalesce(): Boolean = false
+
+        override fun getEventData(): WritableMap = payload
+    }
 }
