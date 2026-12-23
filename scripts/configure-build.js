@@ -13,7 +13,6 @@ const ENVIRONMENTS = {
   qa: {
     suffix: '-qa',
     domain: 'https://qa.v2.bg-services.adgeist.ai',
-    autoIncrement: true,
   },
   prod: {
     suffix: '',
@@ -23,7 +22,7 @@ const ENVIRONMENTS = {
 
 const USAGE = `Usage:
   yarn configure-build <beta|qa|prod>             Set PACKAGE_SUFFIX and BACKEND_DOMAIN for an environment
-  yarn configure-build <beta|qa|prod> --publish   Same, resolving the next published beta or qa number (CI)`;
+  yarn configure-build <beta|qa|prod> --publish   Same, resolving the next published beta number (CI)`;
 
 const root = path.join(__dirname, '..');
 const configPath = path.join(root, 'src/config.ts');
