@@ -37,15 +37,13 @@ class Adgeist internal constructor(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun trackView(campaignId: String, adSpaceId: String, bidId: String, bidMeta: String, buyType: String, viewTime: Double, visibilityRatio: Double, scrollDepth: Double, timeToVisible: Double, promise: Promise) {
-        val request = AnalyticsRequest.AnalyticsRequestBuilder(bidMeta)
-          .trackViewableImpression(
-            timeToVisible.toLong(),
-            scrollDepth.toFloat(),
-            visibilityRatio.toFloat(),
-            "",
-            ""
-          )
-          .build()
+        val request = AnalyticsRequest(
+          metaData = bidMeta,
+          type = "VIEW",
+          visibilityRatio = visibilityRatio.toFloat(),
+          scrollDepth = scrollDepth.toFloat(),
+          timeToVisible = timeToVisible.toLong()
+        )
 
         implementation.sendCreativeAnalytics(request, promise)
     }
@@ -57,9 +55,7 @@ class Adgeist internal constructor(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun trackClick(campaignId: String, adSpaceId: String, bidId: String, bidMeta: String, buyType: String, promise: Promise) {
-        val request = AnalyticsRequest.AnalyticsRequestBuilder(bidMeta)
-          .trackClick()
-          .build()
+        val request = AnalyticsRequest(metaData = bidMeta, type = "CLICK")
 
         implementation.sendCreativeAnalytics(request, promise)
     }

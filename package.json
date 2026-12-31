@@ -1,6 +1,6 @@
 {
   "name": "@thealteroffice/react-native-adgeist",
-  "version": "0.0.40",
+  "version": "1.5.0",
   "description": "Publishers can integrate our SDK to connect their ad spaces to the AdGeist marketplace.",
   "main": "./lib/module/index.js",
   "module": "./lib/module/index.js",
@@ -46,12 +46,12 @@
   },
   "adgeistKit": {
     "android": {
-      "version": "1.1.39-beta-SNAPSHOT"
+      "version": "1.5.1"
     },
     "ios": {
-      "version": "1.0.26-beta.10",
-      "url": "https://github.com/the-alter-office/adgeist-publisher-ios-sdk/releases/download/1.0.26-beta.10/AdgeistKit.xcframework.zip",
-      "checksum": "9acfc6c566caf7e3f99493013a4febe3a4c7be944d360d82c5b287e5cf98c429"
+      "version": "1.5.0-beta.1",
+      "url": "https://github.com/the-alter-office/adgeist-publisher-ios-sdk/releases/download/1.5.0-beta.1/AdgeistKit.xcframework.zip",
+      "checksum": "775e4178e5d65fb529bb51194c8096d404ee1156a4e6c2ac072af6ae9fc61932"
     }
   },
   "keywords": [
@@ -180,13 +180,17 @@
       "javaPackageName": "com.adgeist",
       "componentProvider": {
         "HTML5AdNativeComponent": "HTML5AdViewManager",
-        "AdPreviewNativeComponent": "AdPreviewViewManager"
+        "AdPreviewNativeComponent": "AdPreviewViewManager",
+        "InstreamAdNativeComponent": "InstreamAdViewManager",
+        "InstreamAdInfoNativeComponent": "InstreamAdInfoViewManager"
       }
     },
     "ios": {
       "componentProvider": {
         "HTML5AdNativeComponent": "RCTNativeHTML5AdManager",
-        "AdPreviewNativeComponent": "RCTNativeAdPreviewManager"
+        "AdPreviewNativeComponent": "RCTNativeAdPreviewManager",
+        "InstreamAdNativeComponent": "RCTNativeInstreamAdManager",
+        "InstreamAdInfoNativeComponent": "RCTNativeInstreamAdInfoManager"
       }
     }
   },

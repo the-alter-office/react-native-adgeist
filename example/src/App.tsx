@@ -12,6 +12,7 @@ import VerticalRailScreen from './screens/scenarios/VerticalRailScreen';
 import BottomBannerScreen from './screens/scenarios/BottomBannerScreen';
 import FixedBoxScreen from './screens/scenarios/FixedBoxScreen';
 import ScrollListScreen from './screens/scenarios/ScrollListScreen';
+import InstreamScreen from './screens/InstreamScreen';
 
 export type RootTabParamList = {
   Home: undefined;
@@ -28,6 +29,7 @@ export type RootStackParamList = {
   BottomBanner: undefined;
   FixedBox: undefined;
   ScrollList: undefined;
+  Instream: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -103,6 +105,11 @@ export default function App() {
           name="ScrollList"
           component={ScrollListScreen}
           options={{ title: 'In a ScrollView' }}
+        />
+        <Stack.Screen
+          name="Instream"
+          component={InstreamScreen}
+          options={{ title: 'Instream Video Ads' }}
         />
       </Stack.Navigator>
     </NavigationContainer>

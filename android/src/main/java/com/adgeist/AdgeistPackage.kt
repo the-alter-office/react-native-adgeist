@@ -3,6 +3,8 @@ package com.adgeist
 import androidx.annotation.Nullable
 import com.adgeist.components.AdPreviewViewManager
 import com.adgeist.components.HTML5AdViewManager
+import com.adgeist.components.InstreamAdInfoViewManager
+import com.adgeist.components.InstreamAdViewManager
 import com.facebook.react.TurboReactPackage
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
@@ -39,6 +41,6 @@ class AdgeistPackage : TurboReactPackage() {
   }
 
   override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> {
-    return listOf(HTML5AdViewManager(), AdPreviewViewManager())
+    return listOf(HTML5AdViewManager(), AdPreviewViewManager(), InstreamAdViewManager(), InstreamAdInfoViewManager())
   }
 }

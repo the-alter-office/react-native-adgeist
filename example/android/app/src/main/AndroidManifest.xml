@@ -13,7 +13,7 @@
 
       <meta-data
             android:name="com.adgeistkit.ads.ADGEIST_APP_ID"
-            android:value="69a6777707df2b1527e357f9"/>
+            android:value="6b17b42d024e7b39803ff147"/>
 
       <activity
         android:name=".MainActivity"

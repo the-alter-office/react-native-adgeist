@@ -21,3 +21,15 @@ export type {
 } from './types/AdPreviewProps';
 
 export * from './cdpclient/index';
+
+export * from './components/InstreamAdView';
+
+export * from './components/InstreamAdInfoView';
+
+export type {
+  InstreamAdInfoViewProps,
+  InstreamAdViewProps,
+  InstreamAdViewRef,
+  InstreamBreak,
+  InstreamPlaybackState,
+} from './types/InstreamAd';
