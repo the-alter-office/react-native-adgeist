@@ -98,7 +98,7 @@ using namespace facebook::react;
         }
         _swiftView.adSize = dict.count > 0 ? dict : nil;
         
-        if (_swiftView.adUnitID != nil) {
+        if (_swiftView.hasAd && oldPropsStruct.adUnitID == newProps.adUnitID) {
             [_swiftView reloadAd];
         }
     }

@@ -30,6 +30,8 @@ public class NativeHTML5AdView: UIView {
 
     private var adView: AdView?
 
+    @objc public var hasAd: Bool { adView != nil }
+
     public override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
